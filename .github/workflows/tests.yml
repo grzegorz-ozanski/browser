@@ -1,6 +1,7 @@
 name: Run unit tests
 
 on:
+  workflow_dispatch:
   push:
     branches: [ '*' ]
   pull_request:
@@ -50,8 +51,7 @@ jobs:
     - name: Run tests with coverage
       shell: pwsh
       run: |
-        coverage run -m pytest
-        coverage report
+        coverage run -m pytest && coverage report
 
     - name: Generate HTML coverage report
       if: always()

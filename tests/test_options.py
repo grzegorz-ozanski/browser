@@ -19,9 +19,8 @@ class BaseBrowserParams(TypedDict):
     """
     Basic browser parameters, same for all the tests
     """
-    root_path: str
     chrome_path: str
-    persistent_profile_dir: str
+    profile_dir: str
     timeout: int
     renderer_timeout: int
 
@@ -30,21 +29,20 @@ class OptionsKwargs(TypedDict):
     """
     Keyword arguments for creating BrowserOptions object
     """
-    root_path: str
     headless: bool
     save_trace_logs: bool
     chrome_path: str
     persistent_profile: bool
-    persistent_profile_dir: str
+    profile_dir: str
     timeout: int
     renderer_timeout: int
+    chromedriver_path: str
     profile_name: NotRequired[str]
 
 
 BROWSER_BASE: BaseBrowserParams = {
-    'root_path': __file__,
     'chrome_path': '',
-    'persistent_profile_dir': '',
+    'profile_dir': '',
     'timeout': 10,
     'renderer_timeout': 30,
 }
@@ -55,12 +53,11 @@ class BrowserParameters:
     """
     Browser options parameters
     """
-    root_path: str
     headless: bool
     save_trace_logs: bool
     chrome_path: str
     persistent_profile: bool
-    persistent_profile_dir: str
+    profile_dir: str
     timeout: int
     renderer_timeout: int
     system: str
@@ -91,21 +88,27 @@ def build_parameters() -> Iterator[BrowserParameters]:
 @pytest.mark.parametrize(
     "parameters", list(build_parameters()),
 )
-def test_options(monkeypatch: MonkeyPatch, parameters: BrowserParameters) -> None:
+def test_options(monkeypatch: MonkeyPatch, parameters: BrowserParameters, tmp_path: Path) -> None:
     monkeypatch.setattr(platform, "system", lambda: parameters.system)
+    # Use an isolated driver directory to avoid downloading Chrome during unit tests.
+    driver_dir = tmp_path / 'chromedriver'
+    driver_dir.mkdir()
     kwargs: OptionsKwargs = {
-        "root_path": parameters.root_path,
+        "chromedriver_path": str(tmp_path),
         "headless": parameters.headless,
         "save_trace_logs": parameters.save_trace_logs,
         "chrome_path": parameters.chrome_path,
         "persistent_profile": parameters.persistent_profile,
-        "persistent_profile_dir": parameters.persistent_profile_dir,
+        "profile_dir": parameters.profile_dir,
         "timeout": parameters.timeout,
         "renderer_timeout": parameters.renderer_timeout,
     }
     if parameters.profile_name is not None:
         kwargs['profile_name'] = parameters.profile_name
     options = BrowserOptions(**kwargs)
+    driver_name = 'chromedriver.exe' if parameters.system == 'Windows' else 'chromedriver'
+    assert Path(options.chromedriver_location) == driver_dir / driver_name
+    assert options.profile.persistent == parameters.persistent_profile
     for attr in ['headless', 'save_trace_logs', 'timeout', 'renderer_timeout']:
         assert getattr(options, attr) == getattr(parameters, attr)
 
